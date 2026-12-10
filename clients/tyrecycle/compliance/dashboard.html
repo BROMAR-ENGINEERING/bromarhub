@@ -1,4 +1,4 @@
-<!-- dashboard.html - V1.04 - 2026-10-12 - Bromar Hub - /clients/tyrecycle/compliance/ -->
+<!-- dashboard.html - V1.05 - 2026-12-11 - Bromar Hub - /clients/tyrecycle/compliance/ -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -29,6 +29,13 @@
     color: var(--text-secondary); cursor: pointer;
   }
   .signout-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .pw-field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+  .pw-field label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+  .pw-field input { padding: 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-main); color: var(--text-primary); font-size: 1rem; font-family: inherit; }
+  .pw-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pw-msg { font-size: 0.85rem; margin-bottom: 0.75rem; min-height: 1.2em; }
+  .pw-msg.err { color: var(--error); }
+  .pw-msg.ok { color: var(--success); }
 
   /* Overall status */
   .overall {
@@ -139,6 +146,7 @@
   <div class="user-bar">
     <span>Signed in as <strong id="userName">…</strong></span>
     <span class="staff-badge" id="staffBadge" hidden>Bromar staff view</span>
+    <button type="button" class="signout-btn" id="changePwBtn">Change password</button>
     <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
   </div>
 </div>
@@ -155,10 +163,31 @@
     <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
   </div>
 
+  <div class="modal-overlay" id="pwModal" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+    <div class="modal-content" style="max-width:440px;">
+      <h2 id="pwTitle">Change password</h2>
+      <form id="pwForm" novalidate>
+        <div class="pw-field">
+          <label for="pw_new">New password</label>
+          <input type="password" id="pw_new" autocomplete="new-password" minlength="10" required/>
+        </div>
+        <div class="pw-field">
+          <label for="pw_confirm">Confirm new password</label>
+          <input type="password" id="pw_confirm" autocomplete="new-password" minlength="10" required/>
+        </div>
+        <p class="pw-msg" id="pwMsg">Use at least 10 characters.</p>
+        <div class="submit-row">
+          <button type="button" class="btn-secondary" id="pwCancel">Cancel</button>
+          <button type="submit" class="submit-btn" id="pwSave">Save password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="card-footer">
     <div class="card-footer-title">BROMAR HUB — CLIENT COMPLIANCE PORTAL</div>
     <a class="card-footer-link" href="mailto:admin@bromar.com.au?subject=Tyrecycle%20compliance%20portal">Questions about these records? Contact Bromar</a>
-    <div class="card-footer-version">Version V1.04</div>
+    <div class="card-footer-version">Version V1.05</div>
   </div>
 </div>
 
@@ -440,6 +469,28 @@
     $('userName').textContent = who.name;
     $('staffBadge').hidden = !who.isStaff;
     $('signOutBtn').addEventListener('click', signOut);
+
+    // ── CHANGE PASSWORD ──
+    const pwModal = $('pwModal'), pwMsg = $('pwMsg');
+    const pwSay = (t, cls) => { pwMsg.textContent = t; pwMsg.className = 'pw-msg' + (cls ? ' ' + cls : ''); };
+    const pwClose = () => { pwModal.classList.remove('show'); $('pwForm').reset(); pwSay('Use at least 10 characters.'); };
+    $('changePwBtn').addEventListener('click', () => { pwModal.classList.add('show'); $('pw_new').focus(); });
+    $('pwCancel').addEventListener('click', pwClose);
+    pwModal.addEventListener('click', e => { if (e.target === pwModal) pwClose(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pwModal.classList.contains('show')) pwClose(); });
+    $('pwForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const pw = $('pw_new').value, pw2 = $('pw_confirm').value;
+      if (pw.length < 10) return pwSay('Use at least 10 characters.', 'err');
+      if (pw !== pw2) return pwSay('The two passwords don\'t match.', 'err');
+      const btn = $('pwSave'); btn.disabled = true; btn.textContent = 'Saving...';
+      const { error } = await window.sb.auth.updateUser({ password: pw });
+      btn.disabled = false; btn.textContent = 'Save password';
+      if (error) return pwSay(/same|different/i.test(error.message) ? 'Choose a password you haven\'t used before.' : 'Password not changed: ' + error.message, 'err');
+      $('pwForm').reset();
+      pwSay('Password changed. Use it next time you sign in.', 'ok');
+      setTimeout(pwClose, 2500);
+    });
 
     const results = await Promise.all(SECTIONS.map(async sec => {
       const allowed = who.sections.includes(sec.key);
