@@ -249,7 +249,6 @@
           <div class="section-checkboxes">
             <div class="checkbox-item"><input type="checkbox" id="sec_em" value="emergency_lighting" checked/><label for="sec_em">Emergency lighting</label></div>
             <div class="checkbox-item"><input type="checkbox" id="sec_rcd" value="rcd_testing" checked/><label for="sec_rcd">RCD testing</label></div>
-            <div class="checkbox-item"><input type="checkbox" id="sec_tt" value="test_tagging" checked/><label for="sec_tt">Test &amp; tagging</label></div>
           </div>
         </div>
 
@@ -437,7 +436,7 @@
   // ── REQUEST ACCESS ─────────────────────────
   $('requestForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const sections = ['sec_em', 'sec_rcd', 'sec_tt'].filter(id => $(id).checked).map(id => $(id).value);
+    const sections = ['sec_em', 'sec_rcd'].filter(id => $(id).checked).map(id => $(id).value);
     const payload = {
       full_name: $('req_name').value.trim(),
       position:  $('req_position').value.trim(),
@@ -467,7 +466,7 @@
       if (!res.ok) return showError('request', out.error || 'The request didn\'t send. Try again, or email admin@bromar.com.au.');
       $('requestForm').reset();
       $('req_company').value = 'Tyrecycle';
-      ['sec_em', 'sec_rcd', 'sec_tt'].forEach(id => $(id).checked = true);
+      ['sec_em', 'sec_rcd'].forEach(id => $(id).checked = true);
       showPanel('done');
     } catch (err) {
       setBusy(btn, false);
