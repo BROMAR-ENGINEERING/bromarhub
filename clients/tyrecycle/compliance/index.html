@@ -279,7 +279,7 @@
     <div class="card-footer">
       <div class="card-footer-title">BROMAR HUB — CLIENT COMPLIANCE PORTAL</div>
       <a class="card-footer-link" href="mailto:ashleys@bromar.com.au?subject=Compliance%20portal%20help">Need help? Contact Bromar</a>
-      <div class="card-footer-version">Version V1.00</div>
+      <div class="card-footer-version">Version V1.01</div>
     </div>
   </div>
 
@@ -404,10 +404,13 @@
 
     const btn = $('forgotBtn');
     setBusy(btn, true, 'Sending...');
-    await window.sb.auth.resetPasswordForEmail(email, {
+    const { error } = await window.sb.auth.resetPasswordForEmail(email, {
       redirectTo: window.location.origin + PORTAL_URL
     });
     setBusy(btn, false);
+    // Don't reveal whether an account exists, but do say when sending itself failed.
+    if (error && error.status === 429) return showError('forgot', 'Too many reset requests. Wait a few minutes and try again.');
+    if (error && (!error.status || error.status >= 500)) { console.error('[reset]', error); return showError('forgot', 'The reset email couldn\'t be sent right now. Try again later, or contact Bromar.'); }
     showPanel('signin');
     BromarHub.showSuccess('If that email has an account, a reset link is on its way.', 7000);
   });
