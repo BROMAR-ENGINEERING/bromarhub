@@ -279,6 +279,7 @@
       <div class="submit-row">
         <span class="submit-note" id="draftNote">Only fittings marked pass/fail are saved.</span>
         <button type="button" class="btn-secondary" id="openBtn">📂 Open Saved</button>
+        <button type="button" class="btn-secondary" id="pastBtn">📄 Past Tests</button>
         <button type="button" class="btn-secondary" id="saveBtn">💾 Save Progress</button>
         <button type="button" class="btn-secondary" id="pdfBtn">⬇ PDF Report</button>
         <button type="button" class="submit-btn" id="submitBtn">Submit Test Log</button>
@@ -302,6 +303,17 @@
           <div id="draftBody" style="max-height:60vh;overflow-y:auto;"></div>
           <div class="submit-row" style="margin-top:1.25rem;">
             <button type="button" class="btn-secondary" id="draftClose">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="pastModal">
+        <div class="modal-content" style="max-width:600px;">
+          <h2>Past Tests</h2>
+          <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1rem;">Submitted tests. Download the PDF report for any test.</p>
+          <div id="pastBody" style="max-height:60vh;overflow-y:auto;"></div>
+          <div class="submit-row" style="margin-top:1.25rem;">
+            <button type="button" class="btn-secondary" id="pastClose">Close</button>
           </div>
         </div>
       </div>
@@ -378,7 +390,7 @@
       <div class="card-footer">
         <div class="card-footer-title">BROMAR HUB — EMERGENCY LIGHTING TEST</div>
         <a class="card-footer-link" href="https://bromarhub.netlify.app/employee-resources/suggestions-feedback" target="_blank" rel="noopener">🐞 Report a bug or suggest an improvement</a>
-        <div class="card-footer-version">Version V1.11</div>
+        <div class="card-footer-version">Version V1.12</div>
       </div>
     </div>
   </div>
@@ -389,7 +401,7 @@
     let activeArea = 'office';
     const results = {}; // ref -> {status, duration, notes}
 
-    const FITTINGS = { office: [], factory: [], external: [] };
+    let FITTINGS = { office: [], factory: [], external: [] };
 
     const esc = s => BromarHub.escapeHtml(s || '');
     let mode = 'test';
@@ -791,6 +803,59 @@
     document.getElementById('saveBtn').addEventListener('click', saveDraft);
     document.getElementById('openBtn').addEventListener('click', openDraftList);
     document.getElementById('draftClose').addEventListener('click', () => document.getElementById('draftModal').classList.remove('show'));
+
+    // ── PAST TESTS: list submitted tests and rebuild the PDF from the stored record ──
+    let PAST = [];
+    async function openPastTests() {
+      const body = document.getElementById('pastBody');
+      body.innerHTML = '<p style="color:var(--text-secondary);">Loading...</p>';
+      document.getElementById('pastModal').classList.add('show');
+      const { data, error } = await window.sb.from('emergency_lighting_tests')
+        .select('id, test_date, tester, start_time, finish_time, duration_mins, frequency, total, passed, failed, results, report_notes')
+        .order('test_date', { ascending: false });
+      if (error) { body.innerHTML = '<p style="color:var(--error);">' + esc(error.message) + '</p>'; return; }
+      PAST = data || [];
+      if (!PAST.length) { body.innerHTML = '<p style="color:var(--text-secondary);">No submitted tests yet.</p>'; return; }
+      body.innerHTML = PAST.map(t => `
+        <div class="draft-row">
+          <div>
+            <div style="font-weight:600;">${esc(fmtNice(t.test_date))}</div>
+            <div class="hist-when">${esc(t.tester || '')} · ${esc(t.frequency || '')} · ${t.total} tested, ${t.passed} pass, ${t.failed} fail</div>
+          </div>
+          <button type="button" class="er-hist" data-pdf="${esc(t.id)}">⬇ PDF</button>
+        </div>`).join('');
+    }
+    async function pastTestPDF(id) {
+      const t = PAST.find(x => x.id === id); if (!t) return;
+      // Keep what is on the page, load the stored test, build the PDF, then put the page back.
+      const saved = Object.assign(collectState(), { results: JSON.parse(JSON.stringify(results)) }), savedFit = FITTINGS, savedUser = currentUser;
+      const fb = document.getElementById('filled_by');
+      let tmpOpt = null;
+      if (t.tester && !Array.from(fb.options).some(o => o.value === t.tester)) {
+        tmpOpt = new Option(t.tester, t.tester); fb.add(tmpOpt);
+      }
+      const fit = {}; AREAS.forEach(a => fit[a] = []);
+      const res = {};
+      (t.results || []).forEach(r => {
+        (fit[r.area] || (fit[r.area] = [])).push({ ref: r.ref, loc: r.location || '', type: r.type || '', db: r.db || '', ckt: r.circuit || '', m: r.maintained || '', brand: r.brand || '', model: r.model || '' });
+        res[r.ref] = { status: r.result, duration: r.duration_min || '', faultnote: r.fault_note || '', notes: r.notes || '' };
+      });
+      document.getElementById('pastModal').classList.remove('show');
+      try {
+        FITTINGS = fit;
+        currentUser = { name: t.tester || '', email: '' };
+        applyState({ test_date: t.test_date, start: t.start_time, finish: t.finish_time, frequency: t.frequency, tester: t.tester, notes: t.report_notes || '', results: res });
+        await generatePDF();
+      } finally {
+        FITTINGS = savedFit; currentUser = savedUser;
+        applyState(saved);
+        if (tmpOpt) tmpOpt.remove();
+        if (saved.tester) fb.value = saved.tester;
+      }
+    }
+    document.getElementById('pastBtn').addEventListener('click', openPastTests);
+    document.getElementById('pastClose').addEventListener('click', () => document.getElementById('pastModal').classList.remove('show'));
+    document.getElementById('pastBody').addEventListener('click', e => { const b = e.target.closest('[data-pdf]'); if (b) pastTestPDF(b.dataset.pdf); });
 
     document.getElementById('filter').addEventListener('input', renderList);
 
