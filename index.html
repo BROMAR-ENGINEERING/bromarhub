@@ -1,4 +1,4 @@
-<!-- index.html - V1.69 - 2026-10-12 - / -->
+<!-- index.html - V1.70 - 2026-12-11 - / -->
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
@@ -908,6 +908,11 @@
         .logout-modal.show {
             display: flex;
         }
+        .reset-form { text-align: left; }
+        .reset-form .form-input { width: 100%; box-sizing: border-box; }
+        .reset-msg { font-size: 0.85rem; min-height: 1.2em; margin: 0.6rem 0 1.25rem; text-align: left; line-height: 1.4; }
+        .reset-msg.err { color: var(--error); }
+        .reset-msg.ok { color: var(--success); }
         .logout-modal-content {
             background: var(--bg-secondary);
             border-radius: 20px;
@@ -1733,6 +1738,25 @@
     </div>
 
     <!-- Logout Confirmation Modal -->
+    <div id="resetModal" class="logout-modal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+        <div class="logout-modal-content">
+            <div class="logout-icon">
+                <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <div class="logout-title" id="resetTitle">Reset password</div>
+            <div class="logout-subtitle">Enter your email and we'll send you a link to set a new password.</div>
+            <form id="resetForm" class="reset-form" novalidate>
+                <label class="form-label" for="resetEmail">Email Address</label>
+                <input type="email" id="resetEmail" class="form-input" placeholder="yourname@bromar.com.au" autocomplete="email" required/>
+                <div class="reset-msg" id="resetMsg" aria-live="polite"></div>
+                <div class="logout-buttons">
+                    <button type="button" class="logout-btn-modal logout-btn-cancel" id="resetCancel">Cancel</button>
+                    <button type="submit" class="logout-btn-modal logout-btn-confirm" id="resetSend">Send link</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="logoutModal" class="logout-modal">
         <div class="logout-modal-content">
             <div class="logout-icon">
@@ -1897,29 +1921,41 @@
             if (e.target.id === 'logoutModal') closeLogoutModal();
         });
         
-        document.getElementById('forgotPasswordLink').addEventListener('click', async (e) => {
+        // ── FORGOT PASSWORD (themed dialog) ──
+        const resetModal = document.getElementById('resetModal');
+        const resetMsg = document.getElementById('resetMsg');
+        const resetSay = (t, cls) => { resetMsg.textContent = t; resetMsg.className = 'reset-msg' + (cls ? ' ' + cls : ''); };
+        function closeResetModal() { resetModal.classList.remove('show'); resetSay(''); }
+        document.getElementById('forgotPasswordLink').addEventListener('click', (e) => {
             e.preventDefault();
-            const email = prompt('Enter your email address to reset your password:');
-            if (email && email.trim()) {
-                const errorDiv = document.getElementById('loginError');
-                const successDiv = document.getElementById('loginSuccess');
-                errorDiv.style.display = 'none';
-                successDiv.style.display = 'none';
-                const { error } = await supabaseClient.auth.resetPasswordForEmail(email.trim(), {
-                    redirectTo: window.location.origin + '/reset-password.html'
-                });
-                if (error) {
-                    errorDiv.className = 'error-message';
-                    errorDiv.textContent = 'Error sending reset email. Please check the email address.';
-                    errorDiv.style.display = 'block';
-                } else {
-                    successDiv.className = 'success-message';
-                    successDiv.textContent = 'Password reset email sent! Check your inbox.';
-                    successDiv.style.display = 'block';
-                }
-            }
+            document.getElementById('resetEmail').value = document.getElementById('loginEmail').value.trim();
+            document.getElementById('resetSend').disabled = false;
+            resetSay('');
+            resetModal.classList.add('show');
+            document.getElementById('resetEmail').focus();
         });
-        
+        document.getElementById('resetCancel').addEventListener('click', closeResetModal);
+        resetModal.addEventListener('click', (e) => { if (e.target === resetModal) closeResetModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && resetModal.classList.contains('show')) closeResetModal(); });
+        document.getElementById('resetForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('resetEmail').value.trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return resetSay('Enter a valid email address.', 'err');
+            const btn = document.getElementById('resetSend');
+            btn.disabled = true; btn.textContent = 'Sending...';
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin + '/reset-password.html'
+            });
+            btn.textContent = 'Send link';
+            if (error) {
+                btn.disabled = false;
+                if (error.status === 429) return resetSay('Too many reset requests. Wait a few minutes and try again.', 'err');
+                console.error('[reset]', error);
+                return resetSay('The reset email couldn\'t be sent right now. Try again later, or contact Ashley on 0437 796 813.', 'err');
+            }
+            resetSay('Reset link sent. Check your inbox (and junk folder) for an email from Bromar Hub.', 'ok');
+        });
+
         supabaseClient.auth.onAuthStateChange((event, session) => {
             if (event === 'SIGNED_IN') showHub();
             else if (event === 'SIGNED_OUT') showLogin();
