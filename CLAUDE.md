@@ -88,7 +88,7 @@ Legend: **R** = read, **W** = insert/update/upsert, **D** = delete. "fn" = Netli
 ### Client portal (`clients/tyrecycle/`)
 | Page | What it does | Supabase | Calls |
 |---|---|---|---|
-| `compliance/index.html` | Client login / request access | Auth | fn `client-access-request` (**missing — see §7**) |
+| `compliance/index.html` | Client login / request access | Auth | fn `client-access-request` |
 | `compliance/dashboard.html` | Client compliance overview | `client_users` R, `emergency_lighting_tests` R, `test_tag_reports` R. RPC `client_touch_login` | — |
 | `compliance/emergency-lighting.html` | Emergency lighting results | `client_users` R, `emergency_lighting_fittings` R, `emergency_lighting_tests` R | — |
 | `compliance/rcd-testing.html` | RCD / test & tag reports | `client_users` R, `test_tag_reports` R. Storage `test-tag-reports` | — |
@@ -123,6 +123,7 @@ All are plain HTTP POST handlers, **triggered only by a page calling them** (no 
 | `submit-feedback.js` | `suggestions-feedback.html` | Saves + emails feedback | `feedback_reports` W | Resend |
 | `send-roster-change-email.js` | `callout-roster-change.html` | Emails admin about a roster swap | — | **SendGrid** |
 | `send-work-order.js` | `work-order-completion.html` | Emails Tyrecycle + management | — | Resend |
+| `client-access-request.js` | `clients/tyrecycle/compliance/index.html` (Request access form) | Public. Validates, honeypot + 5/hour per IP limit, saves a `pending` request (one open request per email), emails Bromar admin (`ACCESS_REQUEST_TO`, default admin@bromar.com.au). Approval via `client-user-admin.js`. | `client_access_requests` R/W | Resend |
 | `client-user-admin.js` | **Not called from this repo** (likely Bromar Ops) | Admin-only: approve access requests, create/invite/update/delete client portal users. Checks caller's JWT and `employees.role = 'admin'`. Uses service-role key. | `client_users` R/W/D, `client_access_requests` W, `employees` R, Supabase Auth admin | Resend (from "Bromar Ops") |
 
 **Not in this repo:** Xero sync and push-notification *sending*. This repo only stores push subscriptions (`push_subscriptions`) and shows them (`sw.js` `push` handler). The sender lives elsewhere (probably Bromar Ops or a Supabase Edge Function) — confirm.
@@ -193,7 +194,7 @@ Claude can pre-fill drafts in Supabase; the user opens the app, checks, and subm
 ## 7. Open questions
 
 1. `submit-jobsheet.js` is a copy of the timesheet function. Is there a real job-sheet/service-report email function that should be here?
-2. `submit-incident-report`, `client-access-request` and `tyrecycle-chat-notify` are called by pages but don't exist in `netlify/functions/`. Are they in Bromar Ops, Supabase, or missing?
+2. `submit-incident-report` and `tyrecycle-chat-notify` are called by pages but don't exist in `netlify/functions/`. Are they in Bromar Ops, Supabase, or missing?
 3. Where are Xero sync and push-notification sending implemented (Ops? Edge Functions?)
 4. Who owns the schema/RLS and migrations — Ops repo, or the Supabase dashboard?
 5. Which tables does Bromar Ops write to (esp. `job_number_register`, `tasks`, `schedule_assignments`, `employees`, `timesheets`)?
