@@ -1,4 +1,4 @@
-<!-- emergency-lighting.html - V1.00 - 2026-10-12 - Bromar Hub - /clients/tyrecycle/compliance/ -->
+<!-- emergency-lighting.html - V1.01 - 2026-12-11 - Bromar Hub - /clients/tyrecycle/compliance/ -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,6 +47,12 @@
     border-radius: 12px; margin-bottom: 0.6rem; cursor: pointer; transition: border-color 0.2s;
   }
   .test-row:hover { border-color: var(--accent); }
+  .docs { display: grid; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .doc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 1rem; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--bg-main); }
+  .doc-title { font-weight: 600; font-size: 0.92rem; }
+  .doc-sub { font-size: 0.8rem; color: var(--text-secondary); }
+  .doc-btn { font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
+  .doc-btn:hover { background: var(--card-hover); }
   .tr-date { font-weight: 700; font-size: 0.95rem; }
   .tr-sub { font-size: 0.78rem; color: var(--text-secondary); }
   .tr-counts { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
@@ -154,7 +160,7 @@
     <div class="card-footer">
       <div class="card-footer-title">BROMAR HUB — EMERGENCY LIGHTING</div>
       <a class="card-footer-link" href="mailto:admin@bromar.com.au?subject=Tyrecycle%20emergency%20lighting">Questions about these results? Contact Bromar</a>
-      <div class="card-footer-version">Version V1.00</div>
+      <div class="card-footer-version">Version V1.01</div>
     </div>
   </div>
 </div>
@@ -171,6 +177,8 @@
   const dash = v => (v === null || v === undefined || v === '') ? '—' : v;
 
   let FITTINGS = [];
+  let DOCS = [];
+  const DOC_BUCKET = 'emergency-lighting-docs';
   let TESTS = [];        // summary rows, newest first
   let LATEST = null;     // latest test (full row)
 
@@ -228,6 +236,11 @@
     if (fit.error) throw fit.error;
     if (tests.error) throw tests.error;
     FITTINGS = fit.data || [];
+    const docs = await window.sb.from('emergency_lighting_documents')
+      .select('id, test_id, doc_type, title, doc_date, storage_path')
+      .eq('site', CLIENT_SLUG).eq('active', true).order('doc_date', { ascending: false });
+    if (docs.error) console.error('[el] documents', docs.error);
+    DOCS = docs.data || [];
     TESTS = tests.data || [];
     if (TESTS.length) {
       const { data, error } = await window.sb.from('emergency_lighting_tests').select('*').eq('id', TESTS[0].id).maybeSingle();
@@ -315,13 +328,35 @@
   }
 
   // ── HISTORY ──
+  function docList(list) {
+    return `<div class="docs">${list.map(d => `
+      <div class="doc-row">
+        <div><div class="doc-title">${esc(d.title)}</div><div class="doc-sub">PDF${d.doc_date ? ' · ' + esc(niceDate(d.doc_date)) : ''}</div></div>
+        <button type="button" class="doc-btn" data-path="${esc(d.storage_path)}">Open PDF</button>
+      </div>`).join('')}</div>`;
+  }
+  async function openDoc(btn) {
+    const win = window.open('', '_blank');
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Opening…';
+    const { data, error } = await window.sb.storage.from(DOC_BUCKET).createSignedUrl(btn.dataset.path, 300);
+    btn.disabled = false; btn.textContent = label;
+    if (error || !data?.signedUrl) {
+      if (win) win.close();
+      console.error('[el] open doc', error);
+      btn.textContent = 'Not available yet';
+      return;
+    }
+    if (win) win.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+  }
+
   function renderHistory() {
     const body = $('historyBody');
     if (!TESTS.length) {
       body.innerHTML = '<div class="empty-state">No discharge tests recorded yet. Results will appear after Bromar\'s next visit.</div>';
       return;
     }
-    body.innerHTML = TESTS.map(t => `
+    body.innerHTML = (DOCS.length ? '<h3 class="sub-head">Reports</h3>' + docList(DOCS) + '<h3 class="sub-head">Discharge tests</h3>' : '') + TESTS.map(t => `
       <button type="button" class="test-row" data-id="${esc(t.id)}">
         <div><div class="tr-date">${esc(niceDate(t.test_date))}</div><div class="tr-sub">${esc(dash(t.frequency))} test</div></div>
         <div><div class="tr-sub">Tested by</div><div style="font-size:0.9rem;font-weight:600;">${esc(dash(t.tester))}</div></div>
@@ -380,6 +415,7 @@
         <div class="tile fail"><div class="tile-num">${esc(t.failed ?? 0)}</div><div class="tile-label">Fail</div></div>
       </div>
       ${t.report_notes ? `<div class="note-box">${esc(t.report_notes)}</div>` : ''}
+      ${DOCS.some(d => d.test_id === t.id) ? '<h3 class="sub-head">Reports for this test</h3>' + docList(DOCS.filter(d => d.test_id === t.id)) : ''}
       ${failed.length ? `<h3 class="sub-head">Items requiring attention</h3>${table(failed)}` : ''}
       ${byArea.map(([k, l]) => `<h3 class="sub-head">${esc(AREAS[k])}</h3>${table(l)}`).join('')}
       ${!rows.length ? '<div class="empty-state">No individual results are stored with this test.</div>' : ''}`;
@@ -417,6 +453,10 @@
     $('historyBody').addEventListener('click', e => {
       const row = e.target.closest('.test-row');
       if (row) window.location.hash = 'test=' + row.dataset.id;
+    });
+    document.getElementById('main').addEventListener('click', e => {
+      const b = e.target.closest('.doc-btn');
+      if (b) { e.stopPropagation(); openDoc(b); }
     });
     $('backBtn').addEventListener('click', () => { window.location.hash = 'history'; });
     window.addEventListener('hashchange', route);
