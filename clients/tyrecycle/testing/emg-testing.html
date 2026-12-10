@@ -163,6 +163,19 @@
       .pf-btn { flex: 1; }
     }
 
+    /* Floating action bar: stays on screen while scrolling, docks at the bottom of the form */
+    .action-note { text-align: right; margin-bottom: 0.5rem; }
+    .action-bar { position: sticky; bottom: 0; z-index: 40; flex-wrap: nowrap; justify-content: flex-end; gap: 0.5rem;
+      background: var(--bg-secondary); border-top: 1px solid var(--border);
+      padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+    .action-bar button { white-space: nowrap; padding: 0.6rem 0.9rem; font-size: 0.85rem; }
+    @media (max-width: 820px) {
+      .action-bar { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .action-bar button { padding: 0.55rem 0.35rem; font-size: 0.8rem; }
+      .action-bar #submitBtn { grid-column: span 2; }
+      .action-note { text-align: center; }
+    }
+
     /* In-card footer */
     .card-footer { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); text-align: center; }
     .card-footer-title { font-weight: 700; font-size: 1.05rem; letter-spacing: 0.8px; color: var(--text-primary); margin-bottom: 10px; }
@@ -284,8 +297,8 @@
       <textarea id="test_notes" placeholder="Additional notes to include on the report (access, defects found, follow-up required, etc.)" style="min-height:90px;"></textarea>
 
       <div class="form-divider"></div>
-      <div class="submit-row">
-        <span class="submit-note" id="draftNote">Only fittings marked pass/fail are saved.</span>
+      <div class="submit-note action-note" id="draftNote">Only fittings marked pass/fail are saved.</div>
+      <div class="submit-row action-bar" id="actionBar">
         <button type="button" class="btn-secondary" id="openBtn">📂 Open Saved</button>
         <button type="button" class="btn-secondary" id="pastBtn">📄 Past Tests</button>
         <button type="button" class="btn-secondary" id="saveBtn">💾 Save Progress</button>
@@ -403,7 +416,7 @@
       <div class="card-footer">
         <div class="card-footer-title">BROMAR HUB — EMERGENCY LIGHTING TEST</div>
         <a class="card-footer-link" href="https://bromarhub.netlify.app/employee-resources/suggestions-feedback" target="_blank" rel="noopener">🐞 Report a bug or suggest an improvement</a>
-        <div class="card-footer-version">Version V1.14</div>
+        <div class="card-footer-version">Version V1.15</div>
       </div>
     </div>
   </div>
