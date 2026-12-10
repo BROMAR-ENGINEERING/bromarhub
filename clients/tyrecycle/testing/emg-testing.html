@@ -358,7 +358,6 @@
           <div class="map-upload" id="mapUploadRow" hidden>
             <label class="btn-secondary" for="mapFile" style="padding:.5rem 1rem;cursor:pointer;">⬆ Upload / replace this map</label>
             <input type="file" id="mapFile" accept="image/png,image/jpeg,image/webp" hidden/>
-            <span id="mapUpdated"></span>
           </div>
           <div class="submit-row" style="margin-top:1.25rem;">
             <button type="button" class="btn-secondary" id="mapClose">Close</button>
@@ -404,7 +403,7 @@
       <div class="card-footer">
         <div class="card-footer-title">BROMAR HUB — EMERGENCY LIGHTING TEST</div>
         <a class="card-footer-link" href="https://bromarhub.netlify.app/employee-resources/suggestions-feedback" target="_blank" rel="noopener">🐞 Report a bug or suggest an improvement</a>
-        <div class="card-footer-version">Version V1.13</div>
+        <div class="card-footer-version">Version V1.14</div>
       </div>
     </div>
   </div>
@@ -721,7 +720,6 @@
       const body = document.getElementById('mapBody');
       body.innerHTML = '<div class="map-placeholder">Loading map...</div>';
       document.getElementById('mapUploadRow').hidden = false;
-      document.getElementById('mapUpdated').textContent = mapCurrent.updated_at ? 'Last updated ' + new Date(mapCurrent.updated_at).toLocaleDateString('en-AU') + (mapCurrent.updated_by ? ' by ' + mapCurrent.updated_by : '') : '';
       const { data, error } = await window.sb.storage.from(MAP_BUCKET).createSignedUrl(mapCurrent.storage_path, 3600);
       if (mapCurrent !== MAPS[i]) return;
       if (error || !data?.signedUrl) { body.innerHTML = '<div class="map-placeholder">🗺<br>Map not uploaded yet</div>'; return; }
