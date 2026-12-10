@@ -71,6 +71,14 @@
     .done-steps ol { margin: 0; padding-left: 1.25rem; line-height: 1.7; }
     .done-email { font-weight: 600; user-select: all; overflow-wrap: anywhere; }
     .done-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+    .map-tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .75rem; }
+    .map-tab { padding: .45rem .8rem; border: 2px solid var(--border); border-radius: 999px; background: var(--bg-secondary); color: var(--text-secondary); font-weight: 600; font-size: .8rem; cursor: pointer; font-family: inherit; }
+    .map-tab.active { border-color: var(--accent); color: var(--accent); background: var(--card-hover); }
+    .map-view { border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: auto; max-height: 65vh; text-align: center; touch-action: pan-x pan-y pinch-zoom; }
+    .map-view img { display: block; width: 100%; height: auto; cursor: zoom-in; margin: 0 auto; }
+    .map-view.zoomed img { width: 220%; max-width: none; cursor: zoom-out; }
+    .map-hint { font-size: .75rem; color: var(--text-secondary); margin-top: .4rem; }
+    .map-upload { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .75rem; font-size: .8rem; color: var(--text-secondary); }
     .map-placeholder { border: 2px dashed var(--border); border-radius: 12px; padding: 3rem 1rem; text-align: center; color: var(--text-secondary); font-size: 1.1rem; line-height: 2; background: var(--bg-main); }
     /* Edit row header + remove */
     .er-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
@@ -343,9 +351,15 @@
       </div>
 
       <div class="modal-overlay" id="mapModal">
-        <div class="modal-content" style="max-width:640px;">
+        <div class="modal-content" style="max-width:960px;">
           <h2 id="mapTitle">Fitting Map</h2>
-          <div class="map-placeholder">🗺<br>Map coming soon</div>
+          <div class="map-tabs" id="mapTabs"></div>
+          <div id="mapBody"><div class="map-placeholder">Loading map...</div></div>
+          <div class="map-upload" id="mapUploadRow" hidden>
+            <label class="btn-secondary" for="mapFile" style="padding:.5rem 1rem;cursor:pointer;">⬆ Upload / replace this map</label>
+            <input type="file" id="mapFile" accept="image/png,image/jpeg,image/webp" hidden/>
+            <span id="mapUpdated"></span>
+          </div>
           <div class="submit-row" style="margin-top:1.25rem;">
             <button type="button" class="btn-secondary" id="mapClose">Close</button>
           </div>
@@ -681,11 +695,57 @@
     });
 
     // ── MAP (placeholder) ──
-    function openMap(area) {
+    // ── SITE MAPS (table emergency_lighting_maps + private bucket emergency-lighting-maps) ──
+    const MAP_BUCKET = 'emergency-lighting-maps';
+    let MAPS = [], mapCurrent = null;
+    async function openMap(area) {
       const names = { office: 'Office (EM1)', factory: 'Factory (EM2)', external: 'External (EM3)' };
       document.getElementById('mapTitle').textContent = names[area] + ' — Fitting Map';
+      document.getElementById('mapTabs').innerHTML = '';
+      document.getElementById('mapBody').innerHTML = '<div class="map-placeholder">Loading map...</div>';
+      document.getElementById('mapUploadRow').hidden = true;
       document.getElementById('mapModal').classList.add('show');
+      const { data, error } = await window.sb.from('emergency_lighting_maps')
+        .select('id, map_key, title, storage_path, sort_order, updated_by, updated_at')
+        .eq('area', area).eq('active', true).order('sort_order');
+      if (error) { document.getElementById('mapBody').innerHTML = '<div class="map-placeholder">Maps could not be loaded.<br><small>' + esc(error.message) + '</small></div>'; return; }
+      MAPS = data || [];
+      if (!MAPS.length) { document.getElementById('mapBody').innerHTML = '<div class="map-placeholder">No map set up for this area.</div>'; return; }
+      document.getElementById('mapTabs').innerHTML = MAPS.length > 1
+        ? MAPS.map((m, i) => `<button type="button" class="map-tab" data-map-i="${i}">${esc(m.title)}</button>`).join('') : '';
+      showMap(0);
     }
+    async function showMap(i) {
+      mapCurrent = MAPS[i];
+      document.querySelectorAll('.map-tab').forEach(b => b.classList.toggle('active', +b.dataset.mapI === i));
+      const body = document.getElementById('mapBody');
+      body.innerHTML = '<div class="map-placeholder">Loading map...</div>';
+      document.getElementById('mapUploadRow').hidden = false;
+      document.getElementById('mapUpdated').textContent = mapCurrent.updated_at ? 'Last updated ' + new Date(mapCurrent.updated_at).toLocaleDateString('en-AU') + (mapCurrent.updated_by ? ' by ' + mapCurrent.updated_by : '') : '';
+      const { data, error } = await window.sb.storage.from(MAP_BUCKET).createSignedUrl(mapCurrent.storage_path, 3600);
+      if (mapCurrent !== MAPS[i]) return;
+      if (error || !data?.signedUrl) { body.innerHTML = '<div class="map-placeholder">🗺<br>Map not uploaded yet</div>'; return; }
+      body.innerHTML = `<div class="map-view" id="mapView"><img src="${data.signedUrl}" alt="${esc(mapCurrent.title)}"></div><div class="map-hint">Tap the map to zoom in or out.</div>`;
+      const img = body.querySelector('img');
+      img.addEventListener('error', () => { body.innerHTML = '<div class="map-placeholder">🗺<br>Map not uploaded yet</div>'; });
+      img.addEventListener('click', () => document.getElementById('mapView').classList.toggle('zoomed'));
+    }
+    document.getElementById('mapTabs').addEventListener('click', e => { const b = e.target.closest('[data-map-i]'); if (b) showMap(+b.dataset.mapI); });
+    document.getElementById('mapFile').addEventListener('change', async e => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file || !mapCurrent) return;
+      if (file.size > 10 * 1024 * 1024) return BromarHub.showInfo('Map image must be under 10 MB.');
+      const m = mapCurrent;
+      BromarHub.showLoading('Uploading map...', m.title);
+      const { error } = await window.sb.storage.from(MAP_BUCKET).upload(m.storage_path, file, { upsert: true, contentType: file.type || 'image/png', cacheControl: '60' });
+      if (error) { BromarHub.hideLoading(); return BromarHub.showInfo('Upload failed: ' + error.message); }
+      const now = new Date().toISOString();
+      await window.sb.from('emergency_lighting_maps').update({ updated_by: currentEditor(), updated_at: now }).eq('id', m.id);
+      m.updated_by = currentEditor(); m.updated_at = now;
+      BromarHub.hideLoading();
+      BromarHub.showSuccess(m.title + ' map uploaded.');
+      showMap(MAPS.indexOf(m));
+    });
     document.getElementById('mapClose').addEventListener('click', () => document.getElementById('mapModal').classList.remove('show'));
 
     // ── CHANGE HISTORY ──
