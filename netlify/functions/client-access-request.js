@@ -5,7 +5,7 @@
 // Approval is done separately with client-user-admin.js (approve_request).
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY),
-//      RESEND_API_KEY, RESEND_FROM, ACCESS_REQUEST_TO (optional, defaults to admin@bromar.com.au),
+//      RESEND_API_KEY, RESEND_FROM, ACCESS_REQUEST_TO (optional, defaults to ashleys@bromar.com.au),
 //      TEST_TO (optional — sends all mail there instead)
 
 const { createClient } = require('@supabase/supabase-js');
@@ -14,7 +14,7 @@ const SB_URL = process.env.SUPABASE_URL || 'https://iwtvlpfprxqwveqadlwl.supabas
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
 const RESEND_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM = process.env.RESEND_FROM || 'Bromar Hub <noreply@bromar.com.au>';
-const NOTIFY_TO = process.env.TEST_TO || process.env.ACCESS_REQUEST_TO || 'admin@bromar.com.au';
+const NOTIFY_TO = process.env.TEST_TO || process.env.ACCESS_REQUEST_TO || 'ashleys@bromar.com.au';
 
 const ALLOWED_ORIGINS = ['https://bromarhub.netlify.app', 'https://bromar-engineering.github.io'];
 const VALID_SECTIONS = ['emergency_lighting', 'rcd_testing', 'test_tagging'];
@@ -64,7 +64,7 @@ exports.handler = async (event) => {
   if (!row.full_name || !row.company) return reply(h, 400, { error: 'Enter your full name and company.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return reply(h, 400, { error: 'Enter a valid work email address.' });
   if (!row.sections.length) return reply(h, 400, { error: 'Select at least one type of record.' });
-  if (!SB_KEY) { console.error('Supabase service key not set'); return reply(h, 500, { error: 'The request didn\'t send. Email admin@bromar.com.au.' }); }
+  if (!SB_KEY) { console.error('Supabase service key not set'); return reply(h, 500, { error: 'The request didn\'t send. Email ashleys@bromar.com.au.' }); }
 
   // Rate limit by IP
   if (row.source_ip) {
@@ -81,7 +81,7 @@ exports.handler = async (event) => {
     ? sb.from('client_access_requests').update(row).eq('id', open[0].id)
     : sb.from('client_access_requests').insert([row]);
   const { error } = await q;
-  if (error) { console.error('Insert failed:', error); return reply(h, 500, { error: 'The request didn\'t send. Try again, or email admin@bromar.com.au.' }); }
+  if (error) { console.error('Insert failed:', error); return reply(h, 500, { error: 'The request didn\'t send. Try again, or email ashleys@bromar.com.au.' }); }
 
   // Email Bromar admin. A failed email does not fail the request — it is already saved.
   if (RESEND_KEY) {

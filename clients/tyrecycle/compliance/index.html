@@ -278,7 +278,7 @@
 
     <div class="card-footer">
       <div class="card-footer-title">BROMAR HUB — CLIENT COMPLIANCE PORTAL</div>
-      <a class="card-footer-link" href="mailto:admin@bromar.com.au?subject=Compliance%20portal%20help">Need help? Contact Bromar</a>
+      <a class="card-footer-link" href="mailto:ashleys@bromar.com.au?subject=Compliance%20portal%20help">Need help? Contact Bromar</a>
       <div class="card-footer-version">Version V1.00</div>
     </div>
   </div>
@@ -463,7 +463,7 @@
       const out = await res.json().catch(() => ({}));
       setBusy(btn, false);
       if (res.status === 429) return showError('request', 'Too many requests from this connection. Try again in an hour.');
-      if (!res.ok) return showError('request', out.error || 'The request didn\'t send. Try again, or email admin@bromar.com.au.');
+      if (!res.ok) return showError('request', out.error || 'The request didn\'t send. Try again, or email ashleys@bromar.com.au.');
       $('requestForm').reset();
       $('req_company').value = 'Tyrecycle';
       ['sec_em', 'sec_rcd'].forEach(id => $(id).checked = true);

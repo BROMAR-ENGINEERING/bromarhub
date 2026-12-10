@@ -123,7 +123,7 @@ All are plain HTTP POST handlers, **triggered only by a page calling them** (no 
 | `submit-feedback.js` | `suggestions-feedback.html` | Saves + emails feedback | `feedback_reports` W | Resend |
 | `send-roster-change-email.js` | `callout-roster-change.html` | Emails admin about a roster swap | — | **SendGrid** |
 | `send-work-order.js` | `work-order-completion.html` | Emails Tyrecycle + management | — | Resend |
-| `client-access-request.js` | `clients/tyrecycle/compliance/index.html` (Request access form) | Public. Validates, honeypot + 5/hour per IP limit, saves a `pending` request (one open request per email), emails Bromar admin (`ACCESS_REQUEST_TO`, default admin@bromar.com.au). Approval via `client-user-admin.js`. | `client_access_requests` R/W | Resend |
+| `client-access-request.js` | `clients/tyrecycle/compliance/index.html` (Request access form) | Public. Validates, honeypot + 5/hour per IP limit, saves a `pending` request (one open request per email), emails Bromar admin (`ACCESS_REQUEST_TO`, default ashleys@bromar.com.au). Approval via `client-user-admin.js`. | `client_access_requests` R/W | Resend |
 | `client-user-admin.js` | **Not called from this repo** (likely Bromar Ops) | Admin-only: approve access requests, create/invite/update/delete client portal users. Checks caller's JWT and `employees.role = 'admin'`. Uses service-role key. | `client_users` R/W/D, `client_access_requests` W, `employees` R, Supabase Auth admin | Resend (from "Bromar Ops") |
 
 **Not in this repo:** Xero sync and push-notification *sending*. This repo only stores push subscriptions (`push_subscriptions`) and shows them (`sw.js` `push` handler). The sender lives elsewhere (probably Bromar Ops or a Supabase Edge Function) — confirm.
