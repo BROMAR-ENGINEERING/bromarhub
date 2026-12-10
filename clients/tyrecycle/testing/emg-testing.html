@@ -60,6 +60,17 @@
     .area-row { display: flex; gap: 0.5rem; }
     .map-btn { flex: 0 0 auto; padding: 0 1rem; border: 2px solid var(--border); border-radius: 10px; background: var(--bg-secondary); cursor: pointer; font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 0.82rem; color: var(--text-secondary); transition: all 0.2s; white-space: nowrap; }
     .map-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--card-hover); }
+    /* Submitted confirmation view */
+    .done-view { text-align: center; padding: 1rem 0 .5rem; }
+    .done-tick { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; background: var(--success-bg); color: var(--success); border: 2px solid var(--success-border); font-size: 2rem; font-weight: 700; }
+    .done-view h2 { margin: 0 0 .35rem; font-family: 'Outfit', sans-serif; }
+    .done-sub { color: var(--text-secondary); margin: 0 0 1.25rem; }
+    .done-stats { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .done-steps { text-align: left; max-width: 520px; margin: 0 auto 1.5rem; border: 2px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; background: var(--bg-main); }
+    .done-steps h3 { margin: 0 0 .5rem; font-size: .95rem; }
+    .done-steps ol { margin: 0; padding-left: 1.25rem; line-height: 1.7; }
+    .done-email { font-weight: 600; user-select: all; overflow-wrap: anywhere; }
+    .done-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
     .map-placeholder { border: 2px dashed var(--border); border-radius: 12px; padding: 3rem 1rem; text-align: center; color: var(--text-secondary); font-size: 1.1rem; line-height: 2; background: var(--bg-main); }
     /* Edit row header + remove */
     .er-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
@@ -340,10 +351,34 @@
         </div>
       </div>
 
+      <div id="doneView" class="done-view" hidden>
+        <div class="done-tick" aria-hidden="true">✓</div>
+        <h2>Test results submitted</h2>
+        <p class="done-sub" id="doneSub"></p>
+        <div class="done-stats">
+          <div class="stat"><div class="stat-num" id="d-total">0</div><div class="stat-label">Tested</div></div>
+          <div class="stat pass"><div class="stat-num" id="d-pass">0</div><div class="stat-label">Pass</div></div>
+          <div class="stat fail"><div class="stat-num" id="d-fail">0</div><div class="stat-label">Fail</div></div>
+        </div>
+        <div class="done-steps">
+          <h3>What to do next</h3>
+          <ol>
+            <li>Download the PDF test report.</li>
+            <li>Print it and file it in the <strong>Tyrecycle – Compliance</strong> folder on site, behind <strong>Tab 2 – Emergency Lighting Test Results</strong>.</li>
+            <li>Or email the PDF to Tyrecycle: <span class="done-email" id="doneEmail"></span></li>
+          </ol>
+        </div>
+        <div class="done-actions">
+          <button type="button" class="submit-btn" id="donePdf">⬇ Download PDF Report</button>
+          <a class="btn-secondary" id="doneMail" href="#" style="text-decoration:none;display:inline-flex;align-items:center;">✉ Email Tyrecycle</a>
+          <button type="button" class="btn-secondary" id="doneNew">Start a new test</button>
+        </div>
+      </div>
+
       <div class="card-footer">
         <div class="card-footer-title">BROMAR HUB — EMERGENCY LIGHTING TEST</div>
         <a class="card-footer-link" href="https://bromarhub.netlify.app/employee-resources/suggestions-feedback" target="_blank" rel="noopener">🐞 Report a bug or suggest an improvement</a>
-        <div class="card-footer-version">Version V1.10</div>
+        <div class="card-footer-version">Version V1.11</div>
       </div>
     </div>
   </div>
@@ -1167,6 +1202,7 @@
       if (!document.getElementById('test_date').value) errs.push('Test date');
       if (!getTime('start')) errs.push('Start time');
       if (!getTime('finish')) errs.push('Finish time');
+      else if (getTime('start') && getTime('finish') <= getTime('start')) errs.push('Finish time is before the start time — check AM / PM (12:30 in the afternoon is 12:30 PM)');
       if (!testFrequency()) errs.push('Test frequency (6 or 12 monthly)');
       if (!currentUser) errs.push('Tested by');
       return errs;
@@ -1204,7 +1240,9 @@
       document.getElementById('validateModal').classList.add('show');
     }
 
+    let saving = false;
     async function doSave() {
+      if (saving) return;
       const site = 'Tyrecycle — Somerton';
       const rows = [];
       AREAS.forEach(area => FITTINGS[area].forEach(f => {
@@ -1221,6 +1259,8 @@
       const passed = rows.filter(r => r.result === 'pass').length;
       const failed = rows.filter(r => r.result === 'fail').length;
 
+      saving = true;
+      const sb = document.getElementById('submitBtn'); sb.disabled = true;
       BromarHub.showLoading('Saving test log...', `${rows.length} fittings`);
       try {
         const { error } = await window.sb.from('emergency_lighting_tests').insert([{
@@ -1233,16 +1273,39 @@
           report_notes: document.getElementById('test_notes').value.trim() || null
         }]);
         BromarHub.hideLoading();
-        if (error) { console.error(error); return BromarHub.showInfo('Save failed: ' + error.message); }
+        if (error) { console.error(error); saving = false; sb.disabled = false; return BromarHub.showInfo('Save failed: ' + error.message); }
         if (currentDraftId) { await window.sb.from(DRAFT_TABLE).delete().eq('id', currentDraftId); currentDraftId = null; draftNote('Submitted — saved progress cleared.'); }
-        BromarHub.showSuccess(`Test log saved — ${passed} pass, ${failed} fail.`);
-      } catch (err) { BromarHub.hideLoading(); console.error(err); BromarHub.showInfo('Save failed. Check console.'); }
+        showDone(rows.length, passed, failed);
+      } catch (err) { BromarHub.hideLoading(); console.error(err); saving = false; sb.disabled = false; BromarHub.showInfo('Save failed. Check console.'); }
     }
+
+    // After a successful submit: hide the form and show the confirmation view.
+    // The form stays in the page (hidden) so the PDF can still be built from it.
+    const TYRECYCLE_EMAIL = 'michael.mcniece@tyrecycle.com.au';
+    function showDone(total, passed, failed) {
+      const date = document.getElementById('test_date').value;
+      const nice = date ? new Date(date + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+      document.getElementById('doneSub').textContent = `Saved for Tyrecycle — Somerton, ${nice}, tested by ${currentUser ? currentUser.name : ''}.`;
+      document.getElementById('d-total').textContent = total;
+      document.getElementById('d-pass').textContent = passed;
+      document.getElementById('d-fail').textContent = failed;
+      document.getElementById('doneEmail').textContent = TYRECYCLE_EMAIL;
+      const subj = `Emergency lighting test report — Tyrecycle Somerton — ${nice}`;
+      const body = `Hi Michael,\n\nPlease find attached the emergency and exit lighting test report for ${nice}: ${total} fittings tested, ${passed} pass, ${failed} fail.\n\nPlease file a printed copy in the Tyrecycle – Compliance folder (Tab 2).\n\nRegards,\n${currentUser ? currentUser.name : ''}\nBromar Electrical Services`;
+      document.getElementById('doneMail').href = `mailto:${TYRECYCLE_EMAIL}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+      Array.from(document.querySelector('.form-card').children).forEach(el => {
+        if (el.id !== 'doneView' && !el.classList.contains('card-footer') && !el.classList.contains('modal-overlay')) el.style.display = 'none';
+      });
+      document.getElementById('doneView').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.getElementById('donePdf').addEventListener('click', generatePDF);
+    document.getElementById('doneNew').addEventListener('click', () => { location.reload(); });
 
     document.addEventListener('DOMContentLoaded', async () => {
       document.body.setAttribute('data-mode', 'test');
       buildTimePickers();
-      document.getElementById('test_date').value = new Date().toISOString().slice(0, 10);
+      { const n = new Date(); document.getElementById('test_date').value = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; } // local date, not UTC
       setTime('start', new Date());
       updateDuration();
       document.getElementById('fittingList').innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:1rem;">Loading fittings...</p>';
